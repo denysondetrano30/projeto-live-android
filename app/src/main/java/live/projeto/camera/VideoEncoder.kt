@@ -56,6 +56,19 @@ class VideoEncoder(val width: Int, val height: Int) {
         thread = Thread({ drain() }, "projetolive-video").also { it.start() }
     }
 
+    /**
+     * Internet piorou (26/11): taxa menor (true) ou normal (false), na hora. O tamanho da imagem não
+     * muda, para a câmera não encolher nas entradas do computador.
+     */
+    fun setLow(low: Boolean) {
+        try {
+            val params = Bundle()
+            params.putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, if (low) LOW_BITRATE else BITRATE)
+            codec.setParameters(params)
+        } catch (_: Exception) {
+        }
+    }
+
     /** Pede um quadro-chave já (quando o OBS acaba de conectar). */
     fun requestKeyFrame() {
         try {
@@ -123,6 +136,7 @@ class VideoEncoder(val width: Int, val height: Int) {
     companion object {
         const val FPS = 30
         private const val BITRATE = 6_000_000
+        private const val LOW_BITRATE = 2_500_000
         private val AUD = byteArrayOf(0, 0, 0, 1, 0x09, 0xF0.toByte())
     }
 }

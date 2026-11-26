@@ -158,6 +158,10 @@ class MainActivity : ComponentActivity() {
         usb.onCommand = { number, text -> runOnUiThread { showDirector(number, text, fromUsb = true) } }
         link.control.onAudio = { route -> intercom.setWifiRoute(route) }
         link.control.onVoice = { text -> intercom.setVoice(text) }
+        link.control.onQuality = { low ->
+            encoder.setLow(low)
+            link.control.confirmQuality(low)
+        }
         link.control.onCommand = { number, text -> runOnUiThread { showDirector(number, text, fromUsb = false) } }
         intercom.onState = { state -> runOnUiThread { showIntercom(state) } }
         camera.onStatus = { status -> runOnUiThread { showCamera(status) } }

@@ -24,6 +24,8 @@ class ControlLink {
     var onCommand: ((Long, String) -> Unit)? = null
     var onAudio: ((IntercomLink.WifiRoute?) -> Unit)? = null
     var onVoice: ((String) -> Unit)? = null
+    /** Internet piorou (26/11): o computador pede taxa menor (true) ou a volta à normal (false). */
+    var onQuality: ((Boolean) -> Unit)? = null
 
     private data class Target(val host: String, val port: Int, val key: String, val cameraName: String)
 
@@ -50,6 +52,13 @@ class ControlLink {
     }
 
     /** O operador tocou em "Entendi" no aviso [number]. */
+    /** Confirma ao computador a qualidade que está indo agora ("QUAL LOW" = menor, "QUAL MAX" = normal). */
+    fun confirmQuality(low: Boolean) {
+        Thread {
+            synchronized(lock) { if (authenticated) send(if (low) "QUAL LOW" else "QUAL MAX") }
+        }.start()
+    }
+
     fun acknowledge(number: Long) {
         Thread {
             synchronized(lock) { if (authenticated) send("ACK $number") }
@@ -146,7 +155,11 @@ class ControlLink {
                 val proof = mac.doFinal(line.substring(4).toByteArray(Charsets.UTF_8)).toHex()
                 synchronized(lock) { send("HELLO $proof ${target.cameraName}") }
             }
-            line == "OK" -> synchronized(lock) { authenticated = true }
+            line == "OK" -> {
+                synchronized(lock) { authenticated = true }
+                onQuality?.invoke(false) // conexão nova: o computador espera a qualidade normal
+            }
+            line == "QUAL LOW" || line == "QUAL MAX" -> onQuality?.invoke(line == "QUAL LOW")
             line == "TALLY on" -> setTally(true)
             line == "TALLY off" -> setTally(false)
             line.startsWith("CMD ") -> parseCommand(line)?.let { onCommand?.invoke(it.first, it.second) }
