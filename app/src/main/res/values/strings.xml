@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Projeto Live</string>
+    <string name="app_name">somun cam</string>
+    <color name="icone_fundo">#232323</color>
 </resources>

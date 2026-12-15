@@ -12,7 +12,8 @@ import javax.crypto.spec.SecretKeySpec
  *
  * TCP no mesmo número de porta do vídeo (o vídeo vai por SRT, que é UDP). Conversa em linhas:
  * - OBS → app: `PL1 <desafio>`; app → OBS: `HELLO <HMAC-SHA256(senha, desafio) em hex> <nome>`
- * - OBS → app: `OK`, depois `TALLY on` / `TALLY off`
+ * - app → OBS: `WHO <nome do voluntário>` logo depois do HELLO (somun cam)
+ * - OBS → app: `OK`, depois `TALLY on` / `TALLY off` (no ar) e `PREVIEW on` / `PREVIEW off` (na prévia)
  * - OBS → app: `CMD <número> <texto>`; app → OBS: `ACK <número>` no "Entendi"
  * - OBS → app: `AUDIO <porta UDP> <ficha>` e `VOICE <quem fala>` (intercom)
  * - OBS → app: `TIME <hora do PC>`; app → OBS: `TIME <hora do PC> <hora do celular>`
@@ -21,6 +22,8 @@ import javax.crypto.spec.SecretKeySpec
 class ControlLink {
     /** O OBS avisa se a câmera está no ar. */
     var onTally: ((Boolean) -> Unit)? = null
+    /** O somun live avisa se a câmera está na prévia (borda verde). */
+    var onPreview: ((Boolean) -> Unit)? = null
     var onCommand: ((Long, String) -> Unit)? = null
     var onAudio: ((IntercomLink.WifiRoute?) -> Unit)? = null
     var onVoice: ((String) -> Unit)? = null
@@ -36,6 +39,7 @@ class ControlLink {
     private var output: OutputStream? = null
     private var authenticated = false
     private var tally = false
+    private var preview = false
     @Volatile private var lastReceived = 0L
     @Volatile private var lastSent = 0L
 
@@ -153,7 +157,10 @@ class ControlLink {
                 val mac = Mac.getInstance("HmacSHA256")
                 mac.init(SecretKeySpec(target.key.toByteArray(Charsets.UTF_8), "HmacSHA256"))
                 val proof = mac.doFinal(line.substring(4).toByteArray(Charsets.UTF_8)).toHex()
-                synchronized(lock) { send("HELLO $proof ${target.cameraName}") }
+                synchronized(lock) {
+                    send("HELLO $proof ${target.cameraName}")
+                    Account.linkName()?.let { send("WHO $it") }
+                }
             }
             line == "OK" -> {
                 synchronized(lock) { authenticated = true }
@@ -162,6 +169,8 @@ class ControlLink {
             line == "QUAL LOW" || line == "QUAL MAX" -> onQuality?.invoke(line == "QUAL LOW")
             line == "TALLY on" -> setTally(true)
             line == "TALLY off" -> setTally(false)
+            line == "PREVIEW on" -> setPreview(true)
+            line == "PREVIEW off" -> setPreview(false)
             line.startsWith("CMD ") -> parseCommand(line)?.let { onCommand?.invoke(it.first, it.second) }
             line.startsWith("AUDIO ") -> {
                 val parts = line.split(" ")
@@ -204,6 +213,7 @@ class ControlLink {
 
     private fun lost() {
         setTally(false)
+        setPreview(false)
         onAudio?.invoke(null)
         onVoice?.invoke("-")
     }
@@ -216,6 +226,16 @@ class ControlLink {
             }
         }
         if (changed) onTally?.invoke(value)
+    }
+
+    private fun setPreview(value: Boolean) {
+        val changed = synchronized(lock) {
+            if (preview == value) false else {
+                preview = value
+                true
+            }
+        }
+        if (changed) onPreview?.invoke(value)
     }
 
     companion object {

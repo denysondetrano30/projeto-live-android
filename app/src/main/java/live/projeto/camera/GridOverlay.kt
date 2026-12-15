@@ -34,23 +34,35 @@ class GridOverlay(context: Context) : View(context) {
         isFakeBoldText = true
     }
 
+    /** Grade de terços e guia vertical 9:16 (as duas começam desligadas; ficam nos ajustes). */
+    var showThirds = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+    var showVertical = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 1f || h <= 1f) return
 
-        if (w > h) {
+        if (showVertical && w > h) {
             val verticalWidth = h * 9f / 16f
             val side = (w - verticalWidth) / 2f
             canvas.drawRect(0f, 0f, side, h, shade)
             canvas.drawRect(w - side, 0f, w, h, shade)
             canvas.drawRect(side, 0f, side + verticalWidth, h, vertical)
 
-            val text = "Vertical 9:16"
+            val text = "vertical 9:16"
             val textWidth = labelText.measureText(text)
             val pad = dp(6f)
-            val top = dp(70f) // abaixo da faixa de estado do topo
+            val top = dp(96f) // abaixo da barra de cima
             val left = (w - textWidth) / 2f
             canvas.drawRoundRect(
                 left - pad, top, left + textWidth + pad, top + labelText.textSize + pad * 1.2f,
@@ -59,6 +71,7 @@ class GridOverlay(context: Context) : View(context) {
             canvas.drawText(text, left, top + labelText.textSize + pad * 0.2f, labelText)
         }
 
+        if (!showThirds) return
         for (step in 1..2) {
             val x = w * step / 3f
             val y = h * step / 3f

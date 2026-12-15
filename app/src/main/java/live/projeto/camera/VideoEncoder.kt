@@ -15,7 +15,7 @@ import java.io.ByteArrayOutputStream
  * câmera, que vira o PTS (relógio da câmera, veja [PhoneClock]). Cada quadro sai em Annex B com o
  * delimitador (AUD) na frente, e os quadros-chave levam SPS/PPS.
  */
-class VideoEncoder(val width: Int, val height: Int) {
+class VideoEncoder(val width: Int, val height: Int, private val fps: Int = FPS) {
     /** Quadro pronto: dados, PTS (90 kHz) e se é quadro-chave. Chamado na thread do codificador. */
     @Volatile var output: ((ByteArray, Long, Boolean) -> Unit)? = null
 
@@ -29,7 +29,7 @@ class VideoEncoder(val width: Int, val height: Int) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
         format.setInteger(MediaFormat.KEY_BIT_RATE, BITRATE)
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         format.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
         format.setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel41)
@@ -46,7 +46,7 @@ class VideoEncoder(val width: Int, val height: Int) {
             val basic = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
             basic.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             basic.setInteger(MediaFormat.KEY_BIT_RATE, BITRATE)
-            basic.setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+            basic.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             basic.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             codec.configure(basic, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         }

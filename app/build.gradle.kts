@@ -11,8 +11,8 @@ android {
         applicationId = "live.projeto.camera"
         minSdk = 26 // Android 8
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
 
     // Chave de TESTE (pública, no repositório): permite atualizar o app por cima sem desinstalar.

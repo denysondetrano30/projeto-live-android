@@ -25,6 +25,8 @@ class UsbLink(private val cameraName: String, private val intercom: IntercomLink
     @Volatile var onSending: ((Boolean) -> Unit)? = null
     @Volatile var onNeedKeyFrame: (() -> Unit)? = null
     @Volatile var onTally: ((Boolean) -> Unit)? = null
+    /** Na prévia do somun live (borda verde). */
+    @Volatile var onPreview: ((Boolean) -> Unit)? = null
     @Volatile var onCommand: ((Long, String) -> Unit)? = null
 
     private val lock = Object()
@@ -37,6 +39,7 @@ class UsbLink(private val cameraName: String, private val intercom: IntercomLink
     @Volatile private var sending = false
     private var tallyVideo = false
     private var tallyControl = false
+    private var preview = false
 
     val isSending: Boolean
         get() = sending
@@ -142,11 +145,14 @@ class UsbLink(private val cameraName: String, private val intercom: IntercomLink
             controlOut = socket.getOutputStream()
         }
         sendControl("HELLO usb $cameraName")
+        Account.linkName()?.let { sendControl("WHO $it") }
         try {
             readLines(socket.getInputStream()) { line ->
                 when {
                     line == "TALLY on" -> setTally(video = false, value = true)
                     line == "TALLY off" -> setTally(video = false, value = false)
+                    line == "PREVIEW on" -> setPreview(true)
+                    line == "PREVIEW off" -> setPreview(false)
                     line.startsWith("TIME ") -> PhoneClock.timeReply(line)?.let { sendControl(it) }
                     line.startsWith("VOICE ") -> intercom.setCableVoice(line.substring(6))
                     line.startsWith("CMD ") ->
@@ -166,6 +172,7 @@ class UsbLink(private val cameraName: String, private val intercom: IntercomLink
         closeQuietly(socket)
         if (wasCurrent) {
             setTally(video = false, value = false)
+            setPreview(false)
             intercom.setCableVoice("-")
         }
     }
@@ -180,6 +187,16 @@ class UsbLink(private val cameraName: String, private val intercom: IntercomLink
                 closeQuietly(controlSocket)
             }
         }
+    }
+
+    private fun setPreview(value: Boolean) {
+        val changed = synchronized(lock) {
+            if (preview == value) false else {
+                preview = value
+                true
+            }
+        }
+        if (changed) onPreview?.invoke(value)
     }
 
     /** "No ar" pode chegar pelos dois canais; vale o último de cada um. */
