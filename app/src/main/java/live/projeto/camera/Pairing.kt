@@ -9,6 +9,7 @@ import org.json.JSONObject
  * Dados lidos do QR code de uma fonte "Celular (Projeto Live)" no OBS.
  *
  * Formato do QR code: `projetolive://pair?v=1&p=PORTA&k=SENHA&h=IP1,IP2&n=NOME-DA-FONTE`
+ * ou o link do cam. (20/12): `https://…/cam/#CÓDIGO&v=1&p=PORTA&k=SENHA&h=IP1,IP2&n=NOME`
  */
 data class Pairing(val hosts: List<String>, val port: Int, val key: String, val sourceName: String) {
 
@@ -21,7 +22,15 @@ data class Pairing(val hosts: List<String>, val port: Int, val key: String, val 
     }
 
     companion object {
-        fun parse(text: String): Pairing? {
+        fun parse(input: String): Pairing? {
+            // 20/12: o QR do cam. é o link da página da câmera (…/cam/#CÓDIGO&v=1&p=…&k=…&h=…&n=…).
+            // A câmera comum do celular abre a página; aqui vale a parte depois do código.
+            var text = input
+            if (text.startsWith("https://") && text.contains('#')) {
+                val fragment = text.substringAfter('#')
+                if (!fragment.contains('&')) return null
+                text = "projetolive://pair?" + fragment.substringAfter('&')
+            }
             val uri = try {
                 Uri.parse(text)
             } catch (e: Exception) {
